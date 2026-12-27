@@ -114,8 +114,8 @@ test('statistics helpers', () => {
 });
 
 test('default plan is conservative', () => {
-  assert.ok(DEFAULT_PLAN.gross <= 1);
-  assert.ok(DEFAULT_PLAN.maxLeg <= 0.3);
+  assert.ok(DEFAULT_PLAN.gross <= 2.5);
+  assert.ok(DEFAULT_PLAN.maxLeg <= 0.5);
 });
 
 console.log(`\n${passed} tests passed`);

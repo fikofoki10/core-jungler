@@ -32,9 +32,10 @@ and return second:
   beta cancels. The score is paid on the residual, not on the market.
 * **Inverse-volatility weights.** A leg's weight is divided by its 20-day realised
   volatility, so a quiet name gets more capital than a violent one.
-* **Gross below 1×.** The default gross exposure is 0.70 of equity. The venue allows 5×
-  leverage; this bot deliberately does not use it. Leverage multiplies the `var(r_d)` term
-  by its square.
+* **2× gross, not 5×.** The venue allows 5× leverage; this bot uses 2.0× and hard-stops at
+  2.6×. The 2× target is a deliberate race decision: a 7-day MPPM window is dominated by the
+  10th-power penalty on bad days, so the book takes meaningful risk but keeps the rail
+  (15% drawdown, 3.5% daily loss) between it and a liquidation.
 * **One rebalance per UTC day, and only when it matters.** The signal is slow (5-day
   momentum, 5-day funding). A 1.2% of equity deadband per leg, plus a whole-book turnover
   gate (25% of equity), suppresses fee-paying churn: a plan that would only shuffle a couple
@@ -75,13 +76,13 @@ Each input is converted to a signed cross-sectional rank in `[-1, 1]`. The blend
 attractiveness score is
 
 ```
-0.65 * momentum_rank - 0.35 * funding_rank
+0.70 * momentum_rank - 0.30 * funding_rank
 ```
 
 The funding sign is negative because positive funding is paid by longs: the book prefers to
 be short the expensive side and long the cheap side. The score is de-meaned, divided by
 `max(vol, 0.008)`, de-meaned again, and normalised so `sum(|w|) = gross`. A waterfill caps
-any single leg at 30% of gross. Fewer than four usable symbols means no new trade.
+any single leg at 40% of gross. Fewer than four usable symbols means no new trade.
 
 The plan is written to the local state file and shown in the log, so every rebalance can be
 reconstructed from its inputs.
@@ -95,7 +96,7 @@ reconstructed from its inputs.
 * **Market orders only.** A market order above the venue's one-minute volume cap fills what
   is left and cancels the rest; the next 60-second cycle continues toward the target. No
   resting order can be forgotten.
-* Orders are sliced to at most 20% of equity per order (below the venue's 25% opening cap).
+* Orders are sliced to at most 24% of equity per order (below the venue's 25% opening cap).
   Closing orders are exempt from the volume cap and are sent whole.
 * A sign flip is two orders: close the old side, wait for it to be final, then open the new
   side. The book never carries both sides by accident.
@@ -111,7 +112,7 @@ reconstructed from its inputs.
 | Drawdown from equity peak | 15% | flatten and stay flat until the next UTC day |
 | Hard drawdown | 30% | flatten and stop for the rest of the race |
 | Loss inside one UTC day | 3.5% | flatten until the next UTC day |
-| Gross exposure | 1.10× | flatten (the target is 0.70×) |
+| Gross exposure | 2.6× | flatten (the target is 2.0×) |
 | Race end | 2027-01-02T23:30Z | flatten and stop before the 23:48Z deadline |
 
 All positions are held through funding settlements; the bot does not try to dodge funding by
@@ -136,7 +137,7 @@ funding accrual.
 | `RACE_COMMIT8` | — | first 8 lowercase hex characters of the submitted commit (required) |
 | `PREDICTED_API_URL` | `https://api.predicted.gg` | API base (`CT_API_URL` also accepted) |
 | `STATE_PATH` | `.bot-state.json` | durable order-tag counter and daily plan |
-| `GROSS` | `0.70` | target sum of absolute weights (clamped to 0.2–1.0) |
+| `GROSS` | `2.0` | target sum of absolute weights (clamped to 0.2–2.6) |
 | `TOLERANCE_FRAC` | `0.012` | per-leg no-trade band, as a fraction of equity |
 | `PLAN_TURNOVER_MIN` | `0.25` | a new plan must move at least this fraction of equity to be traded |
 | `MAX_ORDER_FRAC` | `0.20` | per-order cap for opening orders |

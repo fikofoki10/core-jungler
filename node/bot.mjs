@@ -8,7 +8,8 @@
 //
 // Safety rails, in order of priority:
 //   - never trade spot and never touch a symbol outside the perp whitelist;
-//   - never exceed the gross exposure cap (1.10x) or the 25% per-order equity cap;
+//   - never exceed the gross exposure cap (2.6x, well under the venue's 5x) or the 25%
+//     per-order equity cap;
 //   - flatten on a 15% drawdown from the equity peak and stay flat for a day;
 //   - flatten on a 3.5% loss inside one UTC day;
 //   - flatten before the race deadline and stop.
@@ -56,20 +57,20 @@ function readConfig() {
     commit8: commit8Raw,
     statePath: resolve(process.env.STATE_PATH?.trim() || '.bot-state.json'),
     dryRun: process.env.DRY_RUN === '1',
-    gross: envNumber('GROSS', DEFAULT_PLAN.gross, { min: 0.2, max: 1.0 }),
+    gross: envNumber('GROSS', DEFAULT_PLAN.gross, { min: 0.2, max: 2.6 }),
     intervalSec: envNumber('INTERVAL_SEC', 60, { min: 20, max: 300 }),
     once: process.env.ONCE === '1',
     plan: {
       ...DEFAULT_PLAN,
-      gross: envNumber('GROSS', DEFAULT_PLAN.gross, { min: 0.2, max: 1.0 }),
+      gross: envNumber('GROSS', DEFAULT_PLAN.gross, { min: 0.2, max: 2.6 }),
     },
     toleranceFrac: envNumber('TOLERANCE_FRAC', 0.012, { min: 0.002, max: 0.05 }),
     planTurnoverMin: envNumber('PLAN_TURNOVER_MIN', 0.25, { min: 0.0, max: 1.0 }),
-    maxOrderFrac: envNumber('MAX_ORDER_FRAC', 0.20, { min: 0.05, max: 0.24 }),
+    maxOrderFrac: envNumber('MAX_ORDER_FRAC', 0.24, { min: 0.05, max: 0.49 }),
     minOrderUsd: envNumber('MIN_ORDER_USD', 25, { min: 1, max: 1000 }),
     ddStop: envNumber('DD_STOP', 0.15, { min: 0.03, max: 0.5 }),
     dayStop: envNumber('DAY_STOP', 0.035, { min: 0.005, max: 0.2 }),
-    maxGross: 1.10,
+    maxGross: envNumber('MAX_GROSS', 2.6, { min: 0.3, max: 3.0 }),
     raceEnd: RACE_END,
   };
 }

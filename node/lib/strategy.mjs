@@ -20,13 +20,13 @@ import { mean } from './util.mjs';
 import { UNIVERSE } from './market.mjs';
 
 export const DEFAULT_PLAN = Object.freeze({
-  gross: 0.70,
-  maxLeg: 0.30,
+  gross: 2.0,
+  maxLeg: 0.40,
   momDays: 5,
   volDays: 20,
   fundDays: 5,
-  momWeight: 0.65,
-  fundWeight: 0.35,
+  momWeight: 0.70,
+  fundWeight: 0.30,
   volFloor: 0.008,
   minLegs: 4,
   minLegWeight: 0.03,

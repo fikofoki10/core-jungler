@@ -23,7 +23,7 @@ Notes for anyone (human or agent) operating this entry. The competition rules in
 3. **Tag every race order** `mf1.<commit8>.<n>`, with `<commit8>` the first eight hex
    characters of the submitted commit. The counter is saved before each request; never
    reset it.
-4. **Keep gross exposure ≤ 1.10×** and per-order opening notional ≤ 20% of equity. The
+4. **Keep gross exposure ≤ 2.6×** and per-order opening notional ≤ 24% of equity. The
    venue's hard limit is 25%.
 5. **Do not submit or change the commit while the live bot is running** without accepting
    that the tag prefix changes and the 80% tagged-order ratio is re-evaluated.
