@@ -1,0 +1,121 @@
+// Offline unit tests for the pure parts of the bot.
+// Run: node test.mjs
+
+import assert from 'node:assert/strict';
+import { floorToStep, decimalsOf, stdev, logReturns } from './lib/util.mjs';
+import { signedRanks, capAndNormalise, computeWeights, DEFAULT_PLAN } from './lib/strategy.mjs';
+
+let passed = 0;
+function test(name, fn) {
+  fn();
+  passed++;
+  console.log(`ok ${name}`);
+}
+
+test('decimalsOf reads a decimal step', () => {
+  assert.equal(decimalsOf('0.00001'), 5);
+  assert.equal(decimalsOf('1'), 0);
+  assert.equal(decimalsOf('0.1'), 1);
+});
+
+test('floorToStep never rounds up', () => {
+  assert.equal(floorToStep(0.001239, '0.00001'), '0.00123');
+  assert.equal(floorToStep(0.000009, '0.00001'), null);
+  assert.equal(floorToStep(123.456, '0.1'), '123.4');
+  assert.equal(floorToStep(0.29, '0.01'), '0.29');
+});
+
+test('signedRanks is ordinal, signed and deterministic on ties', () => {
+  assert.deepEqual(signedRanks([3, 1, 2]), [1, -1, 0]);
+  assert.deepEqual(signedRanks([1, 1, 1]), [0, 0, 0]);
+  assert.deepEqual(signedRanks([1, 1, 2]), [-1, 0, 1]);
+});
+
+test('capAndNormalise hits gross and respects cap', () => {
+  const out = capAndNormalise([10, 1, -1, -10], 0.8, 0.3);
+  const gross = out.reduce((s, w) => s + Math.abs(w), 0);
+  assert.ok(Math.abs(gross - 0.8) < 1e-9, `gross ${gross}`);
+  assert.ok(out.every((w) => Math.abs(w) <= 0.3 + 1e-9));
+});
+
+function row(base, { mom, vol, funding, mark = 100 }) {
+  return {
+    base,
+    symbol: `${base}-PERP.HYPERLIQUID`,
+    mark,
+    mom,
+    vol,
+    fundingMean: funding,
+    fundingDaily: [funding, funding, funding, funding, funding],
+    closes: Array.from({ length: 30 }, (_, i) => mark * (1 + 0.001 * i)),
+  };
+}
+
+test('computeWeights is dollar-neutral and hits target gross', () => {
+  const rows = [
+    row('BTC', { mom: 0.05, vol: 0.02, funding: 0.0001 }),
+    row('ETH', { mom: 0.02, vol: 0.025, funding: 0.0002 }),
+    row('SOL', { mom: 0.08, vol: 0.04, funding: -0.0001 }),
+    row('XRP', { mom: -0.03, vol: 0.03, funding: 0.0003 }),
+    row('ZEC', { mom: -0.06, vol: 0.05, funding: 0.0004 }),
+    row('NEAR', { mom: -0.01, vol: 0.06, funding: 0.0002 }),
+    row('HYPE', { mom: 0.04, vol: 0.045, funding: 0.0 }),
+  ];
+  const { weights, diagnostics } = computeWeights(rows, { gross: 0.85, maxLeg: 0.3 });
+  assert.equal(weights.size, 7);
+  const gross = [...weights.values()].reduce((s, w) => s + Math.abs(w), 0);
+  const net = [...weights.values()].reduce((s, w) => s + w, 0);
+  assert.ok(Math.abs(gross - 0.85) < 1e-3, `gross ${gross}`);
+  assert.ok(Math.abs(net) < 1e-3, `net ${net}`);
+  assert.ok([...weights.values()].every((w) => Math.abs(w) <= 0.3 + 1e-9));
+  assert.ok(weights.get('SOL') > 0, 'strong momentum should be long');
+  assert.ok(weights.get('ZEC') < 0, 'weak momentum should be short');
+  assert.ok(diagnostics.legs.length === 7);
+});
+
+test('computeWeights caps an extremely quiet name', () => {
+  const rows = [
+    row('BTC', { mom: 0.10, vol: 0.0001, funding: -0.0005 }),
+    row('ETH', { mom: 0.03, vol: 0.02, funding: 0.0001 }),
+    row('SOL', { mom: 0.01, vol: 0.03, funding: 0.0001 }),
+    row('XRP', { mom: -0.02, vol: 0.03, funding: 0.0001 }),
+    row('ZEC', { mom: -0.03, vol: 0.04, funding: 0.0001 }),
+    row('NEAR', { mom: -0.04, vol: 0.05, funding: 0.0001 }),
+  ];
+  const { weights } = computeWeights(rows, { gross: 0.85, maxLeg: 0.3 });
+  assert.ok(weights.get('BTC') <= 0.3 + 1e-9, `BTC ${weights.get('BTC')}`);
+});
+
+test('computeWeights refuses a one-sided signal', () => {
+  const rows = [
+    row('BTC', { mom: 0.01, vol: 0.02, funding: 0.0001 }),
+    row('ETH', { mom: 0.01, vol: 0.02, funding: 0.0001 }),
+    row('SOL', { mom: 0.01, vol: 0.02, funding: 0.0001 }),
+    row('XRP', { mom: 0.01, vol: 0.02, funding: 0.0001 }),
+  ];
+  const { weights } = computeWeights(rows);
+  assert.equal(weights.size, 0);
+});
+
+test('computeWeights needs four usable legs', () => {
+  const rows = [
+    row('BTC', { mom: 0.01, vol: 0.02, funding: 0.0001 }),
+    row('ETH', { mom: 0.02, vol: 0.02, funding: 0.0001 }),
+    row('SOL', { mom: 0.03, vol: 0.02, funding: 0.0001 }),
+  ];
+  const { weights } = computeWeights(rows);
+  assert.equal(weights.size, 0);
+});
+
+test('statistics helpers', () => {
+  assert.deepEqual(logReturns([100, 110, 121]).map((r) => Number(r.toFixed(6))), [0.09531, 0.09531]);
+  assert.ok(stdev([1, 1, 1]) === 0);
+  assert.ok(Math.abs(stdev([1, 2, 3]) - 1) < 1e-12);
+});
+
+test('default plan is conservative', () => {
+  assert.ok(DEFAULT_PLAN.gross <= 1);
+  assert.ok(DEFAULT_PLAN.maxLeg <= 0.3);
+});
+
+console.log(`\n${passed} tests passed`);

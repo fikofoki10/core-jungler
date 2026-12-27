@@ -1,0 +1,23 @@
+# Bot runtime state (contains the order-tag counter; never commit it)
+.bot-state.json
+.bot-state.json.tmp
+state/
+
+# Local logs and scratch output
+*.log
+logs/
+run.log
+node_modules/
+
+# Secrets and local environment
+.env
+.env.*
+*.key
+*.pem
+keypair*.json
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

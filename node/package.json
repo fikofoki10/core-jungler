@@ -1,0 +1,16 @@
+{
+  "name": "core-jungler-predicted-perps",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Dollar-neutral, inverse-volatility perp momentum+basis book for predicted-perps-week-01",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "node test.mjs",
+    "plan": "node bot.mjs",
+    "bot": "node bot.mjs",
+    "bind": "node bind.mjs"
+  }
+}
