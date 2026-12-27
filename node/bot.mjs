@@ -70,6 +70,8 @@ function readConfig() {
     plan: {
       ...DEFAULT_PLAN,
       gross: envNumber('GROSS', DEFAULT_PLAN.gross, { min: 0.2, max: 2.6 }),
+      fade: (process.env.SIGNAL ?? '').trim().toLowerCase() === 'fade',
+      momDays: (process.env.SIGNAL ?? '').trim().toLowerCase() === 'fade' ? 1 : DEFAULT_PLAN.momDays,
     },
     toleranceFrac: envNumber('TOLERANCE_FRAC', 0.012, { min: 0.002, max: 0.05 }),
     planTurnoverMin: envNumber('PLAN_TURNOVER_MIN', 0.25, { min: 0.0, max: 1.0 }),
@@ -77,6 +79,7 @@ function readConfig() {
     minOrderUsd: envNumber('MIN_ORDER_USD', 25, { min: 1, max: 1000 }),
     ddStop: envNumber('DD_STOP', 0.15, { min: 0.03, max: 0.5 }),
     dayStop: envNumber('DAY_STOP', 0.035, { min: 0.005, max: 0.2 }),
+    profitLock: envNumber('PROFIT_LOCK', 0.03, { min: 0, max: 0.5 }),
     maxGross: envNumber('MAX_GROSS', 2.6, { min: 0.3, max: 3.0 }),
     raceEnd: RACE_END,
   };
@@ -417,10 +420,22 @@ async function tick(ctx) {
     if (drawdown > 0.30) state.halted = true;
     else state.pauseUntilDay = tomorrowUtcDay(now);
     log('risk_flat', { drawdown, equity, peakEquity: state.peakEquity, pauseUntilDay: state.pauseUntilDay ?? null });
+  } else if (cfg.profitLock > 0 && dayPnl >= cfg.profitLock) {
+    // Bank the day: flatten and stay flat until the next UTC day, so a later reversal
+    // cannot give the locked gain back.
+    forceFlat = true;
+    haltReason = 'profit_lock';
+    state.pauseUntilDay = tomorrowUtcDay(now);
+    saveState(statePath, state);
+    log('profit_lock', { dayPnl, profitLock: cfg.profitLock, equity, pauseUntilDay: state.pauseUntilDay });
   } else if (dayPnl < -cfg.dayStop) {
+    // A hard daily stop: flatten and stay flat until the next UTC day. Without the pause
+    // the next cycle would rebuild the same book and keep losing.
     forceFlat = true;
     haltReason = 'day_loss';
-    log('risk_flat', { dayPnl, equity, dayOpenEquity: state.dayOpenEquity });
+    state.pauseUntilDay = tomorrowUtcDay(now);
+    saveState(statePath, state);
+    log('risk_flat', { dayPnl, equity, dayOpenEquity: state.dayOpenEquity, pauseUntilDay: state.pauseUntilDay });
   }
 
   // One plan per UTC day, built shortly after midnight so the first funding settlement

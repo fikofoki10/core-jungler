@@ -30,6 +30,8 @@ export const DEFAULT_PLAN = Object.freeze({
   volFloor: 0.008,
   minLegs: 4,
   minLegWeight: 0.03,
+  /** Mean reversion: rank the recent move with the opposite sign (long losers, short winners). */
+  fade: false,
 });
 
 /** Signed ordinal ranks in [-1, 1]. The largest value gets +1. Ties break by index. */
@@ -106,7 +108,7 @@ export function computeWeights(rows, overrides = {}) {
     };
   }
 
-  const momRanks = signedRanks(valid.map((r) => r.mom));
+  const momRanks = signedRanks(valid.map((r) => (cfg.fade ? -r.mom : r.mom)));
   const fundRanks = signedRanks(valid.map((r) => r.fundingMean));
 
   // Higher = more attractive to own: strong momentum, cheap funding.
@@ -178,6 +180,7 @@ export function computeWeights(rows, overrides = {}) {
       fundingDaily: Number(row.fundingMean.toFixed(7)),
       momRank: Number(momRanks[i].toFixed(3)),
       fundRank: Number(fundRanks[i].toFixed(3)),
+      signal: cfg.fade ? 'fade' : 'momentum',
     });
   });
 

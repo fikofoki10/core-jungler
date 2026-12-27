@@ -113,6 +113,26 @@ test('statistics helpers', () => {
   assert.ok(Math.abs(stdev([1, 2, 3]) - 1) < 1e-12);
 });
 
+test('fade flips the momentum ranking', () => {
+  const rows = [
+    row('BTC', { mom: 0.05, vol: 0.02, funding: 0.0001 }),
+    row('ETH', { mom: 0.02, vol: 0.025, funding: 0.0002 }),
+    row('SOL', { mom: 0.08, vol: 0.04, funding: -0.0001 }),
+    row('XRP', { mom: -0.03, vol: 0.03, funding: 0.0003 }),
+    row('ZEC', { mom: -0.06, vol: 0.05, funding: 0.0004 }),
+    row('HYPE', { mom: 0.04, vol: 0.045, funding: 0.0 }),
+  ];
+  const params = { gross: 0.85, maxLeg: 0.3 };
+  const mom = computeWeights(rows, params);
+  const fade = computeWeights(rows, { ...params, fade: true });
+  assert.ok(mom.weights.get('SOL') > 0, 'momentum longs the strongest');
+  assert.ok(mom.weights.get('ZEC') < 0, 'momentum shorts the weakest');
+  assert.ok(fade.weights.get('SOL') < 0, 'fade shorts the strongest');
+  assert.ok(fade.weights.get('ZEC') > 0, 'fade longs the weakest');
+  const gross = [...fade.weights.values()].reduce((s, w) => s + Math.abs(w), 0);
+  assert.ok(Math.abs(gross - 0.85) < 1e-3, `gross ${gross}`);
+});
+
 test('default plan is conservative', () => {
   assert.ok(DEFAULT_PLAN.gross <= 2.5);
   assert.ok(DEFAULT_PLAN.maxLeg <= 0.5);
