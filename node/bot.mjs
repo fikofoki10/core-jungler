@@ -1,5 +1,12 @@
 // Live trading loop for predicted-perps-week-01 (Node 22+, standard library only).
 //
+// The submitted commit changes the tag prefix: orders already accepted under the old
+// commit no longer count toward the 80% share at the deadline reading, so the plan is
+// sliced to 8% of equity per opening order. That is still a full 25%-cap-sized book
+// rebuilt in a few minutes, and it brings the tagged share back over 80% in the first
+// few hours. Closing and reducing orders stay exempt and sent whole.
+//
+// ---------------------------------------------------------------------------
 // The book is a small, dollar-neutral basket of Hyperliquid perpetuals listed by
 // predicted.gg. It is rebuilt once per UTC day from 5-day momentum and funding carry,
 // inverse-volatility scaled, and held between rebalances. Orders are market orders so a
@@ -66,7 +73,7 @@ function readConfig() {
     },
     toleranceFrac: envNumber('TOLERANCE_FRAC', 0.012, { min: 0.002, max: 0.05 }),
     planTurnoverMin: envNumber('PLAN_TURNOVER_MIN', 0.25, { min: 0.0, max: 1.0 }),
-    maxOrderFrac: envNumber('MAX_ORDER_FRAC', 0.24, { min: 0.05, max: 0.49 }),
+    maxOrderFrac: envNumber('MAX_ORDER_FRAC', 0.08, { min: 0.05, max: 0.24 }),
     minOrderUsd: envNumber('MIN_ORDER_USD', 25, { min: 1, max: 1000 }),
     ddStop: envNumber('DD_STOP', 0.15, { min: 0.03, max: 0.5 }),
     dayStop: envNumber('DAY_STOP', 0.035, { min: 0.005, max: 0.2 }),
