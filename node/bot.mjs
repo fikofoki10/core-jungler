@@ -119,10 +119,11 @@ function positionMap(positionsResponse) {
   for (const position of positionsResponse?.items ?? []) {
     const base = baseOf(String(position.symbol));
     if (!base) continue;
+    const qty = Number(position.qty ?? 0);
     map.set(base, {
       symbol: String(position.symbol),
-      qty: Number(position.qty ?? 0),
-      qtyText: String(position.qty ?? '0'),
+      qty,
+      qtyText: String(Math.abs(qty)),
       mark: Number.isFinite(Number(position.mark_price)) ? Number(position.mark_price) : null,
     });
   }

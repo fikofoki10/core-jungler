@@ -2,6 +2,8 @@
 // Run: node test.mjs
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { floorToStep, decimalsOf, stdev, logReturns } from './lib/util.mjs';
 import { signedRanks, capAndNormalise, computeWeights, DEFAULT_PLAN } from './lib/strategy.mjs';
 
@@ -11,6 +13,18 @@ function test(name, fn) {
   passed++;
   console.log(`ok ${name}`);
 }
+
+test('positionMap preserves positive close quantity for long and short', () => {
+  const source = readFileSync(new URL('./bot.mjs', import.meta.url), 'utf8');
+  const fn = source.match(/function positionMap\(positionsResponse\) \{[\s\S]*?\n\}/)?.[0];
+  assert.ok(fn);
+  const positionMap = runInNewContext(`(${fn})`, { baseOf: (s) => s });
+  for (const qty of ['-669.72', '669.72', '-0.00001000']) {
+    const position = positionMap({ items: [{ symbol: 'SOL', qty }] }).get('SOL');
+    assert.equal(Number(position.qtyText), Math.abs(Number(qty)));
+    assert.equal(position.qty, Number(qty));
+  }
+});
 
 test('decimalsOf reads a decimal step', () => {
   assert.equal(decimalsOf('0.00001'), 5);
